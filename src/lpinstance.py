@@ -5,6 +5,7 @@ from typing import Optional
 
 import numpy as np
 from ortools.linear_solver.python import model_builder
+from itertools import combinations
 
 
 class LPInstance:
@@ -34,54 +35,91 @@ class LPInstance:
 
         # TODO: your model goes here
 
+        # Variables
+
+        # fractional defintion
         serve = np.empty((self.numCustomers, self.numFacilities), dtype=object)
         for i in range(self.numCustomers):
             for j in range(self.numFacilities):
-                serve[i, j] = self.model.new_num_var(0, self.demandC[i], f"serve_{i}_{j}")
+                serve[i, j] = self.model.new_num_var(0, 1, f"serve_{i}_{j}")
 
         is_open = np.empty(self.numFacilities, dtype=object)
         for j in range(self.numFacilities):
+            # is_open[j] = self.model.new_bool_var(f"is_open_{j}")
             is_open[j] = self.model.new_num_var(0, 1, f"is_open_{j}")
 
         vehicles = np.empty(self.numFacilities, dtype=object)
         for j in range(self.numFacilities):
+            # vehicles[j] = self.model.new_int_var(0, self.numMaxVehiclePerFacility, f"vehicles_{j}")
             vehicles[j] = self.model.new_num_var(0, self.numMaxVehiclePerFacility, f"vehicles_{j}")
+
 
         # Constraints
 
-        # Each customer's full demand must be met across all facilities
+        # Each customer must be fully assigned (fractions sum to 1)
         for i in range(self.numCustomers):
             self.model.add(
-                sum(serve[i, j] for j in range(self.numFacilities)) == self.demandC[i]
+                sum(serve[i, j] for j in range(self.numFacilities)) == 1
             )
 
-        # Each facility can serve at most its capacity if it is open
+        # Facility capacity (scaled by demand)
         for j in range(self.numFacilities):
             self.model.add(
-                sum(serve[i, j] for i in range(self.numCustomers))
+                sum(self.demandC[i] * serve[i, j] for i in range(self.numCustomers))
                 <= self.capacityF[j] * is_open[j]
             )
+            # Stronger: Facility can only fill demand proportional to its openness
+            for i in range(self.numCustomers):
+                self.model.add(serve[i, j] <=  is_open[j])
 
-        # Each facility can use up to numMaxVehiclePerFacility vehicles if it is open
+        # Stronger: at least one open facility
+        self.model.add(sum(is_open[j] for j in range(self.numFacilities)) >= 1)
+
+        # Stronger: cant be only open n facility if it cant meet demand
+        total_demand = sum(self.demandC[i] for i in range(self.numCustomers))
+
+        max_cover_size = 3
+
+        for r in range(1, max_cover_size + 1):
+            for S in combinations(range(self.numFacilities), r):
+                if sum(self.capacityF[j] for j in S) < total_demand:
+                    self.model.add(
+                        sum(is_open[k] for k in range(self.numFacilities) if k not in S) >= 1
+                    )
+
+
+        # Vehicle usage
         for j in range(self.numFacilities):
             self.model.add(
                 vehicles[j] <= self.numMaxVehiclePerFacility * is_open[j]
             )
 
-        # Truck distance limit constraint
+        # Truck distance constraint (scaled by demand)
         for j in range(self.numFacilities):
             self.model.add(
                 sum(
-                    (serve[i, j] / self.demandC[i]) * self.distanceCF[i, j]
+                    self.distanceCF[i, j] * serve[i, j]
                     for i in range(self.numCustomers)
                 )
                 <= vehicles[j] * self.truckDistLimit
             )
-        
-        # Objective 
-        objective = (sum(serve[i, j] * self.allocCostCF[i, j] for i in range(self.numCustomers) for j in range(self.numFacilities)) +
-                    sum(is_open[j] * self.openingCostF[j] for j in range(self.numFacilities)) +
-                    sum(vehicles[j] * self.truckUsageCost for j in range(self.numFacilities)))
+
+        # Objective
+        objective = (
+            sum(
+                serve[i, j] * self.allocCostCF[i, j]
+                for i in range(self.numCustomers)
+                for j in range(self.numFacilities)
+            )
+            + sum(
+                is_open[j] * self.openingCostF[j]
+                for j in range(self.numFacilities)
+            )
+            + sum(
+                vehicles[j] * self.truckUsageCost
+                for j in range(self.numFacilities)
+            )
+        )
 
         self.model.minimize(objective)
 

@@ -1,0 +1,11 @@
+{"Instance": "C1_40_150.scm", "Time": "0.21", "Result": 2787, "Solution": "OPT"}
+{"Instance": "C1_50_100.scm", "Time": "0.25", "Result": 2159, "Solution": "OPT"}
+{"Instance": "C10_40_100.scm", "Time": "0.70", "Result": 15173, "Solution": "OPT"}
+{"Instance": "C10_50_300.scm", "Time": "0.69", "Result": 17315, "Solution": "OPT"}
+{"Instance": "C18_100_150.scm", "Time": "3.73", "Result": 11186, "Solution": "OPT"}
+{"Instance": "C18_40_80.scm", "Time": "4.54", "Result": 11252, "Solution": "OPT"}
+{"Instance": "R1_100_50.scm", "Time": "0.59", "Result": 1670, "Solution": "OPT"}
+{"Instance": "R1_40_100.scm", "Time": "0.17", "Result": 2706, "Solution": "OPT"}
+{"Instance": "R1_40_50.scm", "Time": "0.57", "Result": 2064, "Solution": "OPT"}
+{"Instance": "R18_100_100.scm", "Time": "1.86", "Result": 10946, "Solution": "OPT"}
+{"Instance": "R18_50_300.scm", "Time": "3.66", "Result": 14839, "Solution": "OPT"}
