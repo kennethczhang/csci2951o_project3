@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from typing import Optional
 
 import numpy as np
@@ -33,13 +34,65 @@ class LPInstance:
 
         # TODO: your model goes here
 
-        # Variables
+        serve = np.empty((self.numCustomers, self.numFacilities), dtype=object)
+        for i in range(self.numCustomers):
+            for j in range(self.numFacilities):
+                serve[i, j] = self.model.new_num_var(0, self.demandC[i], f"serve_{i}_{j}")
+
+        is_open = np.empty(self.numFacilities, dtype=object)
+        for j in range(self.numFacilities):
+            is_open[j] = self.model.new_num_var(0, 1, f"is_open_{j}")
+
+        vehicles = np.empty(self.numFacilities, dtype=object)
+        for j in range(self.numFacilities):
+            vehicles[j] = self.model.new_num_var(0, self.numMaxVehiclePerFacility, f"vehicles_{j}")
 
         # Constraints
 
+        # Each customer's full demand must be met across all facilities
+        for i in range(self.numCustomers):
+            self.model.add(
+                sum(serve[i, j] for j in range(self.numFacilities)) == self.demandC[i]
+            )
+
+        # Each facility can serve at most its capacity if it is open
+        for j in range(self.numFacilities):
+            self.model.add(
+                sum(serve[i, j] for i in range(self.numCustomers))
+                <= self.capacityF[j] * is_open[j]
+            )
+
+        # Each facility can use up to numMaxVehiclePerFacility vehicles if it is open
+        for j in range(self.numFacilities):
+            self.model.add(
+                vehicles[j] <= self.numMaxVehiclePerFacility * is_open[j]
+            )
+
+        # Truck distance limit constraint
+        for j in range(self.numFacilities):
+            self.model.add(
+                sum(
+                    (serve[i, j] / self.demandC[i]) * self.distanceCF[i, j]
+                    for i in range(self.numCustomers)
+                )
+                <= vehicles[j] * self.truckDistLimit
+            )
+        
+        # Objective 
+        objective = (sum(serve[i, j] * self.allocCostCF[i, j] for i in range(self.numCustomers) for j in range(self.numFacilities)) +
+                    sum(is_open[j] * self.openingCostF[j] for j in range(self.numFacilities)) +
+                    sum(vehicles[j] * self.truckUsageCost for j in range(self.numFacilities)))
+
+        self.model.minimize(objective)
+
         # Solve
-        self.solution = ...
-        self.objective_value = ...
+        self.solution = self.solver.solve(self.model)
+
+        if self.solution == model_builder.SolveStatus.OPTIMAL:
+            self.objective_value = math.ceil(self.solver.objective_value)
+        else:
+            self.objective_value = None
+    
 
         pass
 
