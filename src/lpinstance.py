@@ -70,7 +70,7 @@ class LPInstance:
             )
             # Stronger: Facility can only fill demand proportional to its openness
             for i in range(self.numCustomers):
-                self.model.add(serve[i, j] <=  is_open[j])
+                self.model.add(serve[i, j] <=is_open[j])
 
         # Stronger: at least one open facility
         self.model.add(sum(is_open[j] for j in range(self.numFacilities)) >= 1)
